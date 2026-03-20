@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Public Stuck Moment — CPS Project 3</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;1,400;1,600&family=JetBrains+Mono:wght@300;400;500&family=Nunito:wght@300;400;600;700&display=swap');
+*{margin:0;padding:0;box-sizing:border-box;}
+:root{
+  --bg:#0f0e17;--surface:#1a1828;--accent:#e8a045;--accent2:#c45c3a;
+  --blue:#4a7fc1;--teal:#3a9e8a;--rose:#c45c7a;--text:#ede8f5;
+  --muted:#8a8499;--border:rgba(232,160,69,0.18);--glow:rgba(232,160,69,0.06);
+}
+html,body{width:100%;height:100%;background:var(--bg);color:var(--text);font-family:'Nunito',sans-serif;overflow:hidden;user-select:none;}
+#titleScreen{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0a0912;transition:opacity 0.7s ease;}
+#titleScreen.out{opacity:0;pointer-events:none;}
+.title-bg{position:absolute;inset:0;background:radial-gradient(ellipse at 20% 50%,rgba(74,127,193,0.13) 0%,transparent 60%),radial-gradient(ellipse at 80% 30%,rgba(196,92,58,0.1) 0%,transparent 50%);}
+.stars{position:absolute;inset:0;overflow:hidden;}
+.star{position:absolute;width:2px;height:2px;background:white;border-radius:50%;animation:twinkle var(--d,3s) ease-in-out infinite var(--del,0s);}
+@keyframes twinkle{0%,100%{opacity:.2;}50%{opacity:.9;}}
+.t-label{font-family:'JetBrains Mono',monospace;font-size:.65rem;letter-spacing:.28em;color:var(--accent);text-transform:uppercase;margin-bottom:1.4rem;animation:fadeUp 1s ease .3s both;}
+.t-main{font-family:'Lora',serif;font-size:clamp(2.4rem,6vw,4.8rem);font-weight:600;line-height:1.08;text-align:center;color:var(--text);animation:fadeUp 1s ease .5s both;}
+.t-main span{color:var(--accent);font-style:italic;}
+.t-sub{font-size:1rem;color:var(--muted);margin-top:1rem;text-align:center;max-width:440px;line-height:1.65;animation:fadeUp 1s ease .7s both;}
+.t-meta{font-family:'JetBrains Mono',monospace;font-size:.6rem;letter-spacing:.12em;color:var(--muted);margin-top:2.5rem;text-align:center;line-height:2.2;animation:fadeUp 1s ease .9s both;}
+.t-btn{margin-top:2.5rem;font-family:'JetBrains Mono',monospace;font-size:.72rem;letter-spacing:.2em;text-transform:uppercase;padding:.95rem 2.8rem;border:1px solid var(--accent);background:transparent;color:var(--accent);cursor:pointer;position:relative;overflow:hidden;transition:color .3s;animation:fadeUp 1s ease 1.1s both;}
+.t-btn::before{content:'';position:absolute;inset:0;background:var(--accent);transform:scaleX(0);transform-origin:left;transition:transform .3s ease;}
+.t-btn:hover::before{transform:scaleX(1);}
+.t-btn:hover{color:var(--bg);}
+.t-btn span{position:relative;z-index:1;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(18px);}to{opacity:1;transform:translateY(0);}}
+#game{position:fixed;inset:0;z-index:100;display:none;flex-direction:column;}
+#game.visible{display:flex;}
+#scene{position:absolute;inset:0;transition:background 1.2s ease;}
+#fadeOverlay{position:absolute;inset:0;z-index:90;background:black;opacity:0;pointer-events:none;transition:opacity .45s ease;}
+#fadeOverlay.in{opacity:1;}
+#spriteContainer{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;padding-bottom:230px;}
+.sprite{width:230px;height:370px;position:absolute;bottom:230px;transition:transform .4s ease,opacity .4s ease,filter .4s ease;}
+.sprite.left{left:6%;}
+.sprite.center{left:50%;transform:translateX(-50%);}
+.sprite.right{right:6%;}
+.sprite.dim{filter:brightness(.38) saturate(.35);}
+.sprite.hide{opacity:0;transform:translateY(28px);}
+.sprite.center.hide{transform:translateX(-50%) translateY(28px);}
+#topBar{position:absolute;top:0;left:0;right:0;z-index:80;display:flex;align-items:center;justify-content:space-between;padding:.65rem 1.6rem;background:rgba(13,12,21,.85);backdrop-filter:blur(10px);border-bottom:1px solid var(--border);}
+.top-ch{font-family:'JetBrains Mono',monospace;font-size:.6rem;letter-spacing:.15em;text-transform:uppercase;color:var(--accent);}
+.top-prog{display:flex;gap:5px;align-items:center;}
+.top-pip{width:26px;height:3px;border-radius:2px;background:rgba(232,160,69,.14);transition:background .4s;}
+.top-pip.done{background:rgba(232,160,69,.45);}
+.top-pip.active{background:var(--accent);}
+.top-right{display:flex;align-items:center;gap:1rem;}
+.top-btn{font-family:'JetBrains Mono',monospace;font-size:.55rem;letter-spacing:.1em;color:var(--muted);cursor:pointer;text-transform:uppercase;padding:.2rem .5rem;border:1px solid transparent;transition:all .2s;}
+.top-btn:hover{color:var(--accent);border-color:var(--border);}
+#dialogueBox{position:absolute;bottom:0;left:0;right:0;z-index:80;min-height:230px;background:rgba(9,8,17,.93);backdrop-filter:blur(18px);border-top:1px solid var(--border);padding:1.3rem 2.2rem 1.1rem;cursor:pointer;transition:opacity .3s;}
+#nameplate{font-family:'Lora',serif;font-size:1.05rem;font-weight:600;color:var(--accent);margin-bottom:.5rem;min-height:1.6rem;display:flex;align-items:center;gap:.55rem;}
+.name-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);flex-shrink:0;}
+#dialogueText{font-family:'Lora',serif;font-size:1.12rem;line-height:1.82;color:var(--text);min-height:5em;}
+#clickPrompt{font-family:'JetBrains Mono',monospace;font-size:.55rem;letter-spacing:.15em;color:var(--muted);text-transform:uppercase;margin-top:.7rem;animation:blink 1.5s ease-in-out infinite;text-align:right;}
+@keyframes blink{0%,100%{opacity:.35;}50%{opacity:1;}}
+#choiceContainer{position:absolute;bottom:240px;left:50%;transform:translateX(-50%);z-index:85;width:min(640px,92vw);display:none;flex-direction:column;gap:.6rem;}
+#choiceContainer.visible{display:flex;}
+.choice-btn{font-family:'Nunito',sans-serif;font-size:.95rem;font-weight:600;padding:.95rem 1.6rem;background:rgba(22,20,38,.96);border:1px solid var(--border);color:var(--text);cursor:pointer;text-align:left;transition:all .2s;position:relative;overflow:hidden;}
+.choice-btn::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent);transform:scaleY(0);transition:transform .2s ease;}
+.choice-btn:hover{background:rgba(232,160,69,.08);border-color:rgba(232,160,69,.5);}
+.choice-btn:hover::before{transform:scaleY(1);}
+#infoPanel{position:absolute;inset:0;z-index:88;background:rgba(9,8,17,.97);display:none;flex-direction:column;overflow-y:auto;animation:slideUp .38s ease;}
+#infoPanel.open{display:flex;}
+@keyframes slideUp{from{transform:translateY(36px);opacity:0;}to{transform:translateY(0);opacity:1;}}
+.panel-inner{max-width:760px;margin:0 auto;width:100%;padding:2.8rem 2.2rem 5rem;}
+.panel-close{font-family:'JetBrains Mono',monospace;font-size:.62rem;letter-spacing:.15em;color:var(--accent);cursor:pointer;margin-bottom:2rem;display:inline-flex;align-items:center;gap:.4rem;border:1px solid var(--border);padding:.42rem .85rem;transition:background .2s;}
+.panel-close:hover{background:rgba(232,160,69,.08);}
+.p-label{font-family:'JetBrains Mono',monospace;font-size:.6rem;letter-spacing:.22em;text-transform:uppercase;color:var(--accent);margin-bottom:.6rem;display:flex;align-items:center;gap:.5rem;}
+.p-label::after{content:'';flex:1;max-width:50px;height:1px;background:var(--accent);opacity:.32;}
+.p-h1{font-family:'Lora',serif;font-size:clamp(1.7rem,4vw,2.5rem);font-weight:600;line-height:1.18;color:var(--text);margin-bottom:1.2rem;}
+.p-h1 em{color:var(--accent);font-style:italic;}
+.p-h2{font-family:'Lora',serif;font-size:1.2rem;font-weight:600;color:var(--text);margin:1.8rem 0 .6rem;}
+.p-body{font-size:.95rem;line-height:1.88;color:rgba(237,232,245,.78);margin-bottom:1.2rem;}
+.p-body strong{color:var(--text);font-weight:700;}
+.pdiv{display:flex;align-items:center;gap:.75rem;margin:2rem 0;}
+.pdiv-line{flex:1;height:1px;background:var(--border);}
+.pdiv-text{font-family:'JetBrains Mono',monospace;font-size:.57rem;letter-spacing:.18em;color:var(--muted);text-transform:uppercase;}
+.pcallout{border:1px solid var(--border);background:var(--glow);padding:1.3rem 1.6rem;margin:1.2rem 0;position:relative;}
+.pcallout::before{content:attr(data-label);font-family:'JetBrains Mono',monospace;font-size:.52rem;letter-spacing:.18em;text-transform:uppercase;color:var(--accent);position:absolute;top:-.45rem;left:.9rem;background:rgba(9,8,17,.97);padding:0 .4rem;}
+.pcallout .pb{font-family:'Nunito',sans-serif;font-size:.92rem;line-height:1.85;color:rgba(237,232,245,.76);}
+.pcallout .pb strong{color:var(--text);}
+.aluo-grid{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--border);border:1px solid var(--border);margin:1.2rem 0;overflow:hidden;}
+@media(max-width:560px){.aluo-grid{grid-template-columns:1fr;}}
+.aluo-cell{background:rgba(13,12,21,.98);padding:1.25rem 1.35rem;cursor:pointer;transition:background .2s;}
+.aluo-cell:hover{background:rgba(232,160,69,.04);}
+.aluo-letter{font-family:'Lora',serif;font-size:2.2rem;font-weight:600;color:var(--accent);line-height:1;}
+.aluo-word{font-family:'JetBrains Mono',monospace;font-size:.57rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:.5rem;}
+.aluo-preview{font-size:.84rem;color:rgba(237,232,245,.45);font-style:italic;}
+.aluo-toggle{float:right;font-size:.65rem;color:var(--accent);transition:transform .25s;}
+.aluo-cell.open .aluo-toggle{transform:rotate(180deg);}
+.aluo-detail{max-height:0;overflow:hidden;transition:max-height .4s ease;}
+.aluo-cell.open .aluo-detail{max-height:900px;}
+.aluo-detail ul{list-style:none;margin-top:.75rem;padding-top:.75rem;border-top:1px solid var(--border);}
+.aluo-detail li{font-size:.86rem;line-height:1.75;color:rgba(237,232,245,.75);padding:.32rem 0 .32rem 1.1rem;position:relative;}
+.aluo-detail li::before{content:'&#8594;';position:absolute;left:0;color:var(--accent);font-size:.7rem;}
+.sh-row{display:flex;border:1px solid var(--border);margin:.5rem 0;cursor:pointer;transition:border-color .2s;overflow:hidden;}
+.sh-row:hover{border-color:rgba(232,160,69,.45);}
+.sh-row.open{border-color:var(--accent);}
+.sh-bar{width:4px;flex-shrink:0;}
+.sh-bar.sup{background:var(--teal);}
+.sh-bar.res{background:var(--accent2);}
+.sh-bar.neu{background:var(--muted);}
+.sh-name{padding:.88rem 1rem;font-weight:700;font-size:.87rem;min-width:170px;border-right:1px solid var(--border);display:flex;align-items:center;}
+.sh-content{padding:.88rem 1.15rem;flex:1;}
+.sh-tag{font-family:'JetBrains Mono',monospace;font-size:.53rem;letter-spacing:.1em;text-transform:uppercase;margin-bottom:.22rem;}
+.sh-tag.sup{color:var(--teal);}
+.sh-tag.res{color:var(--accent2);}
+.sh-tag.neu{color:var(--muted);}
+.sh-preview{font-size:.84rem;color:rgba(237,232,245,.4);font-style:italic;}
+.sh-reason{font-size:.86rem;line-height:1.68;color:rgba(237,232,245,.75);max-height:0;overflow:hidden;transition:max-height .35s ease;}
+.sh-row.open .sh-reason{max-height:220px;}
+.sh-row.open .sh-preview{display:none;}
+.bp-item{border:1px solid var(--border);margin:.65rem 0;overflow:hidden;cursor:pointer;transition:border-color .2s;}
+.bp-item:hover{border-color:rgba(232,160,69,.4);}
+.bp-head{display:flex;align-items:center;justify-content:space-between;padding:.92rem 1.15rem;}
+.bp-left{display:flex;align-items:center;gap:.75rem;}
+.bp-num{font-family:'JetBrains Mono',monospace;font-size:.68rem;color:var(--accent);}
+.bp-title{font-size:.9rem;font-weight:700;}
+.bp-sev{font-family:'JetBrains Mono',monospace;font-size:.53rem;letter-spacing:.08em;text-transform:uppercase;padding:.18rem .55rem;}
+.sev-h{background:rgba(196,92,58,.14);color:var(--accent2);border:1px solid rgba(196,92,58,.3);}
+.sev-m{background:rgba(232,160,69,.1);color:var(--accent);border:1px solid rgba(232,160,69,.3);}
+.sev-l{background:rgba(58,158,138,.1);color:var(--teal);border:1px solid rgba(58,158,138,.3);}
+.bp-body{max-height:0;overflow:hidden;transition:max-height .35s ease;}
+.bp-item.open .bp-body{max-height:500px;}
+.bp-body-inner{padding:0 1.15rem 1.15rem;border-top:1px solid var(--border);}
+.bp-risk{font-size:.86rem;line-height:1.7;color:rgba(237,232,245,.65);margin:.75rem 0 .65rem;}
+.bp-cl{font-family:'JetBrains Mono',monospace;font-size:.53rem;letter-spacing:.12em;text-transform:uppercase;color:var(--teal);margin-bottom:.38rem;}
+.bp-counter{font-size:.88rem;line-height:1.7;color:rgba(237,232,245,.8);padding-left:.95rem;border-left:2px solid rgba(58,158,138,.4);}
+.exp-card{border:1px solid var(--border);padding:1.35rem 1.6rem;margin:.75rem 0;background:rgba(255,255,255,.018);}
+.exp-step{font-family:'JetBrains Mono',monospace;font-size:.53rem;letter-spacing:.18em;text-transform:uppercase;color:var(--accent);margin-bottom:.4rem;}
+.exp-title{font-family:'Lora',serif;font-size:1.05rem;font-weight:600;color:var(--text);margin-bottom:.6rem;}
+.exp-body{font-size:.9rem;line-height:1.82;color:rgba(237,232,245,.74);}
+.exp-body strong{color:var(--text);}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--border);border:1px solid var(--border);margin:1.2rem 0;overflow:hidden;}
+.metric{background:var(--bg);padding:1.15rem;text-align:center;}
+.metric-val{font-family:'Lora',serif;font-size:2.1rem;font-weight:600;color:var(--accent);line-height:1;margin-bottom:.35rem;}
+.metric-lbl{font-family:'JetBrains Mono',monospace;font-size:.55rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);line-height:1.55;}
+.timeline{position:relative;padding-left:1.8rem;margin:1.2rem 0;}
+.timeline::before{content:'';position:absolute;left:.28rem;top:.4rem;bottom:0;width:1px;background:linear-gradient(to bottom,var(--accent),transparent);opacity:.35;}
+.tl-item{position:relative;margin-bottom:1.5rem;}
+.tl-item::before{content:'';position:absolute;left:-1.65rem;top:.35rem;width:7px;height:7px;border-radius:50%;background:var(--accent);outline:3px solid rgba(232,160,69,.15);}
+.tl-tag{font-family:'JetBrains Mono',monospace;font-size:.56rem;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin-bottom:.25rem;}
+.tl-text{font-size:.9rem;line-height:1.75;color:rgba(237,232,245,.75);}
+.tl-text strong{color:var(--text);}
+.refl{border-left:2px solid var(--accent);padding:1.15rem 1.45rem;margin:1rem 0;background:rgba(232,160,69,.04);}
+.refl-q{font-family:'Lora',serif;font-style:italic;font-size:.98rem;color:rgba(232,160,69,.85);margin-bottom:.5rem;}
+.refl-a{font-size:.9rem;line-height:1.82;color:rgba(237,232,245,.76);}
+.refl-a strong{color:var(--text);}
+.ptable{width:100%;border-collapse:collapse;margin:1rem 0;}
+.ptable th{font-family:'JetBrains Mono',monospace;font-size:.57rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);padding:.58rem .95rem;border-bottom:1px solid var(--border);text-align:left;}
+.ptable td{font-size:.85rem;line-height:1.68;color:rgba(237,232,245,.73);padding:.72rem .95rem;border-bottom:1px solid rgba(232,160,69,.07);vertical-align:top;}
+.ptable td strong{color:var(--text);}
+.ptable tr:hover td{background:rgba(232,160,69,.03);}
+.final-stmt{border:1px solid var(--accent);padding:2.4rem;margin:1.5rem 0;text-align:center;}
+.final-stmt p{font-family:'Lora',serif;font-size:clamp(1.05rem,2.5vw,1.35rem);font-style:italic;color:var(--text);line-height:1.68;}
+.final-stmt em{color:var(--accent);}
+.scene-dark{background:radial-gradient(ellipse at 50% 50%,rgba(74,127,193,.08) 0%,transparent 70%),#0a0912;}
+.scene-office{background:radial-gradient(ellipse at 50% 0%,rgba(74,127,193,.16) 0%,transparent 60%),linear-gradient(180deg,#0d1520 0%,#0f0e17 100%);}
+.scene-classroom{background:radial-gradient(ellipse at 30% 20%,rgba(58,158,138,.13) 0%,transparent 55%),radial-gradient(ellipse at 70% 70%,rgba(232,160,69,.07) 0%,transparent 50%),linear-gradient(160deg,#0e1a16 0%,#0f0e17 100%);}
+.scene-classroom::after{content:'';position:absolute;inset:0;background-image:linear-gradient(rgba(232,160,69,.022) 1px,transparent 1px),linear-gradient(90deg,rgba(232,160,69,.022) 1px,transparent 1px);background-size:62px 62px;pointer-events:none;}
+.scene-corridor{background:radial-gradient(ellipse at 50% 50%,rgba(196,92,122,.1) 0%,transparent 60%),linear-gradient(180deg,#18100f 0%,#0f0e17 100%);}
+.scene-lab{background:radial-gradient(ellipse at 20% 80%,rgba(232,160,69,.1) 0%,transparent 50%),radial-gradient(ellipse at 80% 20%,rgba(74,127,193,.1) 0%,transparent 50%),linear-gradient(180deg,#141216 0%,#0f0e17 100%);}
+.scene-lab::after{content:'';position:absolute;inset:0;background-image:linear-gradient(rgba(74,127,193,.02) 1px,transparent 1px),linear-gradient(90deg,rgba(74,127,193,.02) 1px,transparent 1px);background-size:48px 48px;pointer-events:none;}
+.scene-outdoor{background:radial-gradient(ellipse at 50% 0%,rgba(232,160,69,.2) 0%,transparent 50%),radial-gradient(ellipse at 80% 60%,rgba(58,158,138,.1) 0%,transparent 45%),linear-gradient(180deg,#1a1508 0%,#0f0e17 100%);}
+.scene-final{background:radial-gradient(ellipse at 40% 30%,rgba(232,160,69,.15) 0%,transparent 55%),radial-gradient(ellipse at 60% 70%,rgba(58,158,138,.1) 0%,transparent 50%),linear-gradient(180deg,#150f1a 0%,#0f0e17 100%);}
+#toast{position:fixed;bottom:250px;right:1.5rem;z-index:95;font-family:'JetBrains Mono',monospace;font-size:.6rem;letter-spacing:.1em;color:var(--accent);background:rgba(13,12,21,.95);border:1px solid var(--border);padding:.6rem 1rem;transform:translateY(10px);opacity:0;transition:all .3s ease;pointer-events:none;}
+#toast.show{transform:translateY(0);opacity:1;}
+#prevBtn{font-family:'JetBrains Mono',monospace;font-size:.55rem;letter-spacing:.1em;color:var(--muted);cursor:pointer;text-transform:uppercase;padding:.2rem .5rem;border:1px solid transparent;transition:all .2s;display:none;}
+#prevBtn:hover{color:var(--accent);border-color:var(--border);}
+#endScreen{position:absolute;inset:0;z-index:86;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(9,8,17,.82);backdrop-filter:blur(6px);animation:fadeIn .6s ease both;}
+#endScreen.visible{display:flex;}
+@keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
+.end-inner{display:flex;flex-direction:column;align-items:center;gap:1.1rem;text-align:center;}
+.end-title{font-family:'Lora',serif;font-size:clamp(1.1rem,3vw,1.7rem);font-weight:600;color:var(--text);letter-spacing:.04em;margin-bottom:.3rem;}
+.end-sub{font-family:'JetBrains Mono',monospace;font-size:.6rem;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:1.2rem;}
+.end-btns{display:flex;gap:1rem;flex-wrap:wrap;justify-content:center;}
+.end-btn{font-family:'JetBrains Mono',monospace;font-size:.72rem;letter-spacing:.18em;text-transform:uppercase;padding:.9rem 2.4rem;border:1px solid var(--accent);background:transparent;color:var(--accent);cursor:pointer;position:relative;overflow:hidden;transition:color .3s;}
+.end-btn::before{content:'';position:absolute;inset:0;background:var(--accent);transform:scaleX(0);transform-origin:left;transition:transform .3s ease;}
+.end-btn:hover::before{transform:scaleX(1);}
+.end-btn:hover{color:var(--bg);}
+.end-btn span{position:relative;z-index:1;}
+.end-btn.sec{border-color:var(--muted);color:var(--muted);}
+.end-btn.sec::before{background:var(--muted);}
+.end-btn.sec:hover{color:var(--bg);}
+</style>
+</head>
+<body>
+
+<div id="titleScreen">
+  <div class="title-bg"></div>
+  <div class="stars" id="stars"></div>
+  <div class="t-label">CPS Project 3 &nbsp;&#183;&nbsp; Idea Implementation &amp; Planning</div>
+  <h1 class="t-main">The <span>Public</span><br>Stuck Moment</h1>
+  <p class="t-sub">A visual novel about what happens when a promising idea has to stop being interesting and start being real.</p>
+  <div class="t-meta">Vishva Tyagi &nbsp;&#183;&nbsp; Week 10<br>CPS Project 3 &nbsp;&#183;&nbsp; Idea Implementation &amp; Planning</div>
+  <button class="t-btn" onclick="startGame()"><span>&#9654;&nbsp;&nbsp;Begin the Story</span></button>
+</div>
+
+<div id="game">
+  <div id="scene" class="scene-dark"></div>
+  <div id="fadeOverlay"></div>
+  <div id="topBar">
+    <div class="top-ch" id="topCh">Prologue</div>
+    <div class="top-prog" id="topProg"></div>
+    <div class="top-right">
+      <div class="top-btn" id="prevBtn" onclick="goBack()">&#8592; previous</div>
+      <div class="top-btn" id="viewBtn" onclick="openPanel()" style="display:none;">[ view full analysis ]</div>
+      <div class="top-btn" onclick="restartGame()">[ restart ]</div>
+    </div>
+  </div>
+  <div id="spriteContainer">
+    <div class="sprite left hide" id="spL"></div>
+    <div class="sprite center hide" id="spC"></div>
+    <div class="sprite right hide" id="spR"></div>
+  </div>
+  <div id="choiceContainer"></div>
+  <div id="dialogueBox" onclick="advance()">
+    <div id="nameplate"><div class="name-dot" id="nameDot"></div><span id="nameTxt"></span></div>
+    <div id="dialogueText"></div>
+    <div id="clickPrompt">click to continue &#9660;</div>
+  </div>
+  <div id="infoPanel">
+    <div class="panel-inner" id="panelContent"></div>
+  </div>
+  <div id="endScreen">
+    <div class="end-inner">
+      <div class="end-title">Story Complete</div>
+      <div class="end-sub">The Public Stuck Moment &nbsp;&#183;&nbsp; CPS Project 3</div>
+      <div class="end-btns">
+        <button class="end-btn" onclick="openPanelFromEnd()"><span>&#9654;&nbsp; View Full Analysis</span></button>
+        <button class="end-btn sec" onclick="restartGame()"><span>&#8635;&nbsp; Restart</span></button>
+      </div>
+    </div>
+  </div>
+  <div id="toast"></div>
+</div>
+
+<script>
+const SP={
+professor:`<svg viewBox="0 0 230 370" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%"><ellipse cx="115" cy="62" rx="40" ry="32" fill="#1e1c18"/><rect x="75" y="62" width="80" height="22" rx="4" fill="#1e1c18"/><ellipse cx="115" cy="82" rx="36" ry="40" fill="#c8906a"/><rect x="87" y="74" width="19" height="14" rx="3" fill="none" stroke="#333" stroke-width="1.5"/><rect x="112" y="74" width="19" height="14" rx="3" fill="none" stroke="#333" stroke-width="1.5"/><line x1="106" y1="81" x2="112" y2="81" stroke="#333" stroke-width="1.2"/><ellipse cx="96.5" cy="81" rx="4.5" ry="5" fill="#111"/><ellipse cx="121.5" cy="81" rx="4.5" ry="5" fill="#111"/><circle cx="98" cy="79.5" r="1.3" fill="white"/><circle cx="123" cy="79.5" r="1.3" fill="white"/><path d="M109 88 Q107 92 110 94 Q113 92 111 88Z" fill="#a07050"/><path d="M105 100 Q115 106 125 100" stroke="#7a4525" stroke-width="1.6" fill="none" stroke-linecap="round"/><rect x="103" y="119" width="24" height="18" fill="#c8906a"/><path d="M62 134 Q80 122 115 126 Q150 122 168 134 L172 292 L58 292Z" fill="#2c3550"/><path d="M115 126 L98 150 L78 176" stroke="#1e2840" stroke-width="2" fill="none"/><path d="M115 126 L132 150 L152 176" stroke="#1e2840" stroke-width="2" fill="none"/><path d="M103 126 Q115 135 127 126" stroke="white" stroke-width="1.6" fill="none"/><path d="M111 130 L115 143 L119 130Z" fill="#c45c3a"/><rect x="112" y="143" width="6" height="52" fill="#c45c3a"/><circle cx="115" cy="180" r="2.2" fill="#1e2840"/><circle cx="115" cy="200" r="2.2" fill="#1e2840"/><path d="M62 140 Q42 158 40 206 Q45 212 58 206 Q62 170 82 150Z" fill="#2c3550"/><path d="M168 140 Q188 158 190 206 Q185 212 172 206 Q168 170 148 150Z" fill="#2c3550"/><ellipse cx="50" cy="208" rx="11" ry="9" fill="#c8906a"/><ellipse cx="180" cy="208" rx="11" ry="9" fill="#c8906a"/><rect x="78" y="288" width="30" height="74" rx="4" fill="#1e2035"/><rect x="122" y="288" width="30" height="74" rx="4" fill="#1e2035"/><ellipse cx="93" cy="360" rx="20" ry="7" fill="#141010"/><ellipse cx="137" cy="360" rx="20" ry="7" fill="#141010"/></svg>`,
+student:`<svg viewBox="0 0 230 370" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%"><path d="M78 68 Q88 42 115 40 Q142 42 152 68 Q148 52 115 50 Q82 52 78 68Z" fill="#181310"/><ellipse cx="115" cy="86" rx="34" ry="38" fill="#d4a070"/><ellipse cx="101" cy="84" rx="5.5" ry="6" fill="#111"/><ellipse cx="129" cy="84" rx="5.5" ry="6" fill="#111"/><circle cx="102.5" cy="82.5" r="1.5" fill="white"/><circle cx="130.5" cy="82.5" r="1.5" fill="white"/><path d="M94 74 Q101 72 108 74" stroke="#181310" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M122 74 Q129 72 136 74" stroke="#181310" stroke-width="1.6" fill="none" stroke-linecap="round"/><circle cx="115" cy="94" r="2.2" fill="#b07848"/><path d="M107 104 Q115 111 123 104" stroke="#8a4828" stroke-width="1.6" fill="none" stroke-linecap="round"/><rect x="103" y="121" width="24" height="16" fill="#d4a070"/><path d="M58 136 Q80 124 115 128 Q150 124 172 136 L176 292 L54 292Z" fill="#4a3d6b"/><path d="M80 126 Q92 110 115 108 Q138 110 150 126" stroke="#3a2d5b" stroke-width="3" fill="none"/><rect x="88" y="224" width="54" height="32" rx="4" fill="#3a2d5b"/><path d="M58 142 Q40 160 37 210 Q42 216 56 210 Q60 172 80 152Z" fill="#4a3d6b"/><path d="M172 142 Q190 160 193 210 Q188 216 174 210 Q170 172 150 152Z" fill="#4a3d6b"/><rect x="32" y="202" width="30" height="22" rx="2" fill="#e8e0d0"/><rect x="34" y="205" width="26" height="2" fill="#bbb"/><rect x="34" y="209" width="26" height="2" fill="#bbb"/><rect x="34" y="213" width="20" height="2" fill="#bbb"/><ellipse cx="174" cy="211" rx="13" ry="10" fill="#d4a070"/><rect x="80" y="288" width="28" height="74" rx="4" fill="#2a2040"/><rect x="122" y="288" width="28" height="74" rx="4" fill="#2a2040"/><ellipse cx="94" cy="360" rx="19" ry="6.5" fill="#1a1520"/><ellipse cx="136" cy="360" rx="19" ry="6.5" fill="#1a1520"/></svg>`,
+colleague:`<svg viewBox="0 0 230 370" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%"><circle cx="92" cy="62" r="13" fill="#5a3a18"/><circle cx="108" cy="56" r="14" fill="#5a3a18"/><circle cx="124" cy="55" r="14" fill="#5a3a18"/><circle cx="140" cy="62" r="13" fill="#5a3a18"/><circle cx="115" cy="68" r="15" fill="#5a3a18"/><ellipse cx="115" cy="87" rx="35" ry="39" fill="#8B6030"/><ellipse cx="101" cy="85" rx="5.5" ry="5.5" fill="#111"/><ellipse cx="129" cy="85" rx="5.5" ry="5.5" fill="#111"/><circle cx="102.5" cy="83.5" r="1.5" fill="white"/><circle cx="130.5" cy="83.5" r="1.5" fill="white"/><circle cx="101" cy="85" r="9.5" fill="none" stroke="#4a2e10" stroke-width="1.6"/><circle cx="129" cy="85" r="9.5" fill="none" stroke="#4a2e10" stroke-width="1.6"/><line x1="110.5" y1="85" x2="119.5" y2="85" stroke="#4a2e10" stroke-width="1.3"/><path d="M112 96 Q115 101 118 96" stroke="#7a4828" stroke-width="1.6" fill="none"/><path d="M104 105 Q115 113 126 105" stroke="#5a3018" stroke-width="1.6" fill="none" stroke-linecap="round"/><rect x="103" y="122" width="24" height="16" fill="#8B6030"/><path d="M60 138 Q80 126 115 130 Q150 126 170 138 L174 292 L56 292Z" fill="#5a7a42"/><path d="M115 130 L96 154 L76 178" stroke="#3a5a22" stroke-width="2.2" fill="none"/><path d="M115 130 L134 154 L154 178" stroke="#3a5a22" stroke-width="2.2" fill="none"/><path d="M103 130 Q115 140 127 130" stroke="rgba(255,255,255,.5)" stroke-width="1.8" fill="none"/><path d="M60 144 Q40 162 38 210 Q44 216 58 210 Q62 172 82 152Z" fill="#5a7a42"/><path d="M170 144 Q190 162 192 210 Q186 216 172 210 Q168 172 148 152Z" fill="#5a7a42"/><rect x="166" y="196" width="26" height="20" rx="1" fill="#f0e8d0" transform="rotate(-8 166 196)"/><rect x="168" y="199" width="22" height="2" fill="#ccc" transform="rotate(-8 166 196)"/><rect x="168" y="203" width="18" height="2" fill="#ccc" transform="rotate(-8 166 196)"/><ellipse cx="48" cy="211" rx="12" ry="9" fill="#8B6030"/><rect x="80" y="288" width="29" height="72" rx="4" fill="#2d4020"/><rect x="121" y="288" width="29" height="72" rx="4" fill="#2d4020"/><ellipse cx="94" cy="359" rx="19" ry="6.5" fill="#181006"/><ellipse cx="136" cy="359" rx="19" ry="6.5" fill="#181006"/></svg>`,
+narrator:`<svg viewBox="0 0 230 370" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%"><defs><radialGradient id="aura" cx="50%" cy="38%" r="55%"><stop offset="0%" stop-color="#e8a045" stop-opacity="0.22"/><stop offset="100%" stop-color="#e8a045" stop-opacity="0"/></radialGradient><radialGradient id="robe" cx="50%" cy="25%" r="70%"><stop offset="0%" stop-color="#2a2348"/><stop offset="100%" stop-color="#15122c"/></radialGradient><filter id="orb"><feGaussianBlur stdDeviation="2.8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><ellipse cx="115" cy="160" rx="90" ry="115" fill="url(#aura)"/><circle cx="72" cy="115" r="1.8" fill="#e8a045" opacity="0.5"><animate attributeName="cy" values="115;103;115" dur="3.4s" repeatCount="indefinite"/><animate attributeName="opacity" values="0.5;1;0.5" dur="3.4s" repeatCount="indefinite"/></circle><circle cx="158" cy="98" r="1.4" fill="#c8b8f8" opacity="0.45"><animate attributeName="cy" values="98;86;98" dur="2.8s" repeatCount="indefinite"/><animate attributeName="opacity" values="0.45;0.9;0.45" dur="2.8s" repeatCount="indefinite"/></circle><circle cx="88" cy="76" r="1.1" fill="#e8a045" opacity="0.4"><animate attributeName="cy" values="76;64;76" dur="4.1s" repeatCount="indefinite"/></circle><circle cx="148" cy="130" r="1.3" fill="#c8b8f8" opacity="0.3"><animate attributeName="cy" values="130;118;130" dur="3.7s" repeatCount="indefinite"/></circle><circle cx="60" cy="200" r="1.0" fill="#e8a045" opacity="0.3"><animate attributeName="cy" values="200;190;200" dur="5s" repeatCount="indefinite"/></circle><ellipse cx="115" cy="74" rx="31" ry="33" fill="#1c1832"/><path d="M84 74 Q84 41 115 37 Q146 41 146 74 Q146 53 115 51 Q84 53 84 74Z" fill="#15122c"/><path d="M84 74 Q82 60 84 52 Q78 56 76 66 Q80 72 84 74Z" fill="#1c1832"/><path d="M146 74 Q148 60 146 52 Q152 56 154 66 Q150 72 146 74Z" fill="#1c1832"/><ellipse cx="106" cy="76" rx="4" ry="3.8" fill="#0c0a1a"/><ellipse cx="124" cy="76" rx="4" ry="3.8" fill="#0c0a1a"/><ellipse cx="106" cy="76" rx="2.1" ry="1.9" fill="#d4a820" opacity="0.85" filter="url(#orb)"/><ellipse cx="124" cy="76" rx="2.1" ry="1.9" fill="#d4a820" opacity="0.85" filter="url(#orb)"/><circle cx="107.2" cy="75.1" r="0.7" fill="white" opacity="0.9"/><circle cx="125.2" cy="75.1" r="0.7" fill="white" opacity="0.9"/><path d="M110 92 Q115 96 120 92" stroke="#6a5030" stroke-width="1.3" fill="none" stroke-linecap="round"/><rect x="107" y="106" width="16" height="13" rx="3" fill="#1c1832"/><path d="M56 120 Q78 108 115 112 Q152 108 174 120 L182 306 L48 306Z" fill="url(#robe)"/><path d="M115 112 L99 158 L82 216" stroke="rgba(200,184,248,0.07)" stroke-width="1.8" fill="none"/><path d="M115 112 L131 158 L148 216" stroke="rgba(200,184,248,0.07)" stroke-width="1.8" fill="none"/><path d="M102 112 Q115 121 128 112" stroke="rgba(232,160,69,0.4)" stroke-width="1.5" fill="none"/><path d="M56 126 Q30 150 26 210 Q34 218 54 210 Q58 168 80 140Z" fill="#1c1832"/><path d="M174 126 Q200 150 204 210 Q196 218 176 210 Q172 168 150 140Z" fill="#1c1832"/><ellipse cx="40" cy="212" rx="14" ry="11" fill="#18152e"/><circle cx="40" cy="212" r="8" fill="#e8a045" opacity="0.18" filter="url(#orb)"/><circle cx="40" cy="212" r="4.5" fill="#f2c060" opacity="0.5" filter="url(#orb)"/><circle cx="40" cy="212" r="2" fill="white" opacity="0.75"/><ellipse cx="190" cy="212" rx="12" ry="10" fill="#1c1832"/><path d="M48 306 Q65 328 115 332 Q165 328 182 306Z" fill="#15122c" opacity="0.65"/><ellipse cx="115" cy="332" rx="60" ry="9" fill="#0c0a1a" opacity="0.45"/></svg>`
+};
+
+const PANELS={
+regrounding:`<div onclick="closePanel()" class="panel-close">&#8592; Close &amp; Continue</div>
+<div class="p-label">Step 1 &nbsp;&#183;&nbsp; Re-Grounding the Idea</div>
+<h1 class="p-h1">What would actually <em>exist?</em></h1>
+<p class="p-body">Before any stress-testing begins, the idea has to be stated with precision. Implementation fails when people try to make an abstraction real. The task here is to replace compelling language with specific, observable descriptions of what would actually be different in the world if this idea worked.</p>
+<div class="p-h2">The idea being carried forward</div>
+<p class="p-body">This project carries forward <strong>The Public Stuck Moment: Professor-Led Live Confusion</strong>, which emerged in Project 2 from brainstorm thread seven, was sharpened through SCAMPER's Put to Other Uses lens, sharpened further during incubation where it became more specific rather than fading, and was selected in convergent narrowing through a criteria matrix that weighted cultural impact, novelty, and feasibility. The original challenge question was: <em>In what ways might we bring the culture of visible, shared iteration that exists in design and animation programs into computing education, so that students experience the productive struggle of building independently as something communal rather than private?</em></p>
+<div class="p-h2">What exactly would exist</div>
+<div class="metrics"><div class="metric"><div class="metric-val">1x</div><div class="metric-lbl">Per unit,<br>not every class</div></div><div class="metric"><div class="metric-val">40</div><div class="metric-lbl">Minutes of genuine<br>live struggle</div></div><div class="metric"><div class="metric-val">15</div><div class="metric-lbl">Minute debrief<br>on process only</div></div></div>
+<div class="pcallout" data-label="The concrete format"><div class="pb">One class slot per unit in which the professor works through a problem they have not previously solved, live, on screen, narrating their thinking aloud including the wrong turns and dead ends. Students observe in silence and take notes on <strong>process rather than content</strong>. A fifteen-minute debrief follows focused entirely on how the professor's thinking moved. Students submit a one-paragraph observation log immediately after: name one moment where the approach visibly shifted and describe what you think triggered it.</div></div>
+<div class="pcallout" data-label="What people would do differently"><div class="pb">Professors would prepare <strong>problems</strong> instead of solutions. Students would track the movement of a thinking process rather than transcribing content. Peer tutors would ask questions instead of dispensing answers because they had seen that sitting with confusion was legitimate. Course teams would maintain a curated library of difficulty-tested problems, updated each year to prevent staleness.</div></div>
+<div class="pcallout" data-label="What success looks like in the real world"><div class="pb">After one semester: students stay in a problem longer before reaching for external help. Peer tutoring quality shifts in a measurable direction. The professor who ran the session mentions it to a colleague without being prompted. End-of-semester reflections show students describing confusion differently, as something to name and report rather than something to hide. Fewer students disengage during lab when they hit a wall. These are specific, observable changes.</div></div>`,
+
+aluo:`<div onclick="closePanel()" class="panel-close">&#8592; Close &amp; Continue</div>
+<div class="p-label">Step 2 &nbsp;&#183;&nbsp; CPS Tool: ALUo Framework</div>
+<h1 class="p-h1">Advantages, Limitations,<br><em>Unique Qualities, Overcoming</em></h1>
+<p class="p-body">The purpose of ALUo is not to validate an idea or to kill it. It is to surface what is genuinely fragile, what is genuinely strong, and what would need to change for the fragile parts to survive contact with a real institution. This analysis was run twice. The first pass produced obvious answers that were discarded. The second pass is below. Click each quadrant to expand.</p>
+<div class="aluo-grid">
+<div class="aluo-cell" onclick="this.classList.toggle('open')"><span class="aluo-toggle">&#9660;</span><div class="aluo-letter">A</div><div class="aluo-word">Advantages</div><div class="aluo-preview">What is genuinely strong here?</div><div class="aluo-detail"><ul>
+<li><strong>Targets culture, not just skill.</strong> Most computing education interventions work on technical competence. This one works on the social meaning of confusion. It does not teach students to code better. It teaches them that struggling is normal by making an expert's struggle visible and shared. That is a categorically different kind of intervention, and one that existing course structures almost entirely ignore.</li>
+<li><strong>Zero new infrastructure required.</strong> No application to build, no budget to request, no procurement cycle to wait through. A professor and a projector. This is a format, not a product, which means it can spread through one colleague telling another rather than through institutional adoption processes.</li>
+<li><strong>Models metacognition directly.</strong> Metacognition is consistently identified in educational research as one of the strongest predictors of academic resilience and professional performance. It is also almost never taught explicitly. Watching an expert think poorly before thinking well makes the mechanism of improvement visible in a way no lecture about problem-solving strategies can.</li>
+<li><strong>Authentic by structural design.</strong> A professor who secretly pre-solves the problem and then performs confusion will be detected by students who have been primed to watch process closely. That detection destroys the session irreversibly. This means the format is self-policing. Its authenticity is not a feature layered on top. It is the format.</li>
+<li><strong>Decades of precedent in clinical medicine.</strong> Attending physicians have practiced think-aloud at patient bedsides specifically to model clinical reasoning under uncertainty. The computing version imports a proven pedagogical tradition from a field that has taken the teaching of professional judgment seriously for a long time.</li>
+<li><strong>Produces no distributable record.</strong> There are no slides, no recording worth sharing, no notes to copy afterward. That forces full presence in the room. That quality of collective attention is genuinely rare in modern lecture-based education and is probably more valuable than the specific problem being worked on.</li>
+</ul></div></div>
+
+<div class="aluo-cell" onclick="this.classList.toggle('open')"><span class="aluo-toggle">&#9660;</span><div class="aluo-letter">L</div><div class="aluo-word">Limitations</div><div class="aluo-preview">Where is this genuinely fragile?</div><div class="aluo-detail"><ul>
+<li><strong>Requires professors to tolerate public uncertainty.</strong> For faculty whose professional identity is built on being the person who knows, being publicly uncertain is not merely uncomfortable. It is professionally destabilizing. This is a genuine constraint that cannot be designed around, only addressed through trust and evidence.</li>
+<li><strong>High performance risk.</strong> A professor who pre-solves the problem and then performs confusion will be detected by students who are watching closely for process. When trust breaks on this point it does not recover. The format's entire value depends on authenticity that cannot be verified in advance.</li>
+<li><strong>No existing assessment framework.</strong> There is no established rubric for grading process-observation quality in a computing course. Without a visible assessment connection, students in high-pressure courses will deprioritize the session in favor of content that appears on exams.</li>
+<li><strong>Student resistance from high performers.</strong> Students who have built their academic identity around fluency and speed may object to watching confusion being modeled. They do not see themselves in the experience and may not initially understand why watching it matters.</li>
+<li><strong>Problem selection is harder than it appears.</strong> The problem must be genuinely novel for this professor, complex enough to resist quick resolution, and still within the general domain of the course. That calibration window is narrow and requires deliberate effort each time a session is planned.</li>
+<li><strong>Cannot be meaningfully recorded.</strong> The social weight of shared uncertainty in a live room does not survive being turned into a video. A recording of the session is a different thing from the session itself and does not produce the same effects.</li>
+</ul></div></div>
+
+<div class="aluo-cell" onclick="this.classList.toggle('open')"><span class="aluo-toggle">&#9660;</span><div class="aluo-letter">U</div><div class="aluo-word">Unique Qualities</div><div class="aluo-preview">What cannot be replicated elsewhere?</div><div class="aluo-detail"><ul>
+<li><strong>The lesson is the professor's cognitive process.</strong> Not the content, not the solution. The thinking itself. Higher education almost universally hides expert cognition from students. This makes it visible in real time, in the same room, with a person students already have a relationship with.</li>
+<li><strong>Makes a professor human without making them incompetent.</strong> That balance is genuinely difficult to achieve. Most attempts at vulnerability in education either go too far and undermine credibility, or do not go far enough and feel performed. This format achieves it structurally because the professor is genuinely capable and genuinely uncertain about this specific problem at this specific moment.</li>
+<li><strong>Creates a shared vocabulary for not-knowing.</strong> After the session, the professor and the students have a shared reference point for what working through uncertainty actually looks like. That vocabulary is almost entirely absent from computing programs, and its absence contributes directly to imposter syndrome at scale.</li>
+<li><strong>Produces an unrepeatable episode.</strong> Unlike a canned lecture, every session is live and different. Students sense that. The knowledge that this is happening in real time and cannot be rehearsed changes the quality of their attention.</li>
+</ul></div></div>
+
+<div class="aluo-cell" onclick="this.classList.toggle('open')"><span class="aluo-toggle">&#9660;</span><div class="aluo-letter">o</div><div class="aluo-word">Overcoming</div><div class="aluo-preview">How do we keep it alive through its weaknesses?</div><div class="aluo-detail"><ul>
+<li><strong>Professor reluctance:</strong> Do not mandate this top-down. Start with one genuine early adopter. Document the session thoroughly. Let their lived experience and their students' responses do the persuading for the second volunteer. Credibility must travel between colleagues, not from administration downward.</li>
+<li><strong>Performance risk:</strong> Third-party problem selection. A colleague or TA identifies the problem and confirms the professor has not encountered it before. A brief declaration of novelty makes the commitment explicit without bureaucratizing it. The problem should sit adjacent to but clearly outside the professor's primary research area.</li>
+<li><strong>Assessment gap:</strong> Introduce a one-paragraph process observation log graded for specificity rather than correctness. The prompt: name one moment where the professor's approach visibly shifted and describe what you think triggered it. This creates an assessment connection without turning observation into a test.</li>
+<li><strong>Student resistance:</strong> The reframe must be delivered by the professor, personally, in the room, before the session begins. Not on the syllabus. The professor says directly: you are about to watch me not know something, and that is the lesson.</li>
+<li><strong>Problem calibration difficulty:</strong> Build and maintain a shared library of curated problems per discipline, difficulty-tested by colleagues before use. Test each candidate on a person with the same background as the professor. If they resolve it cleanly in under fifteen minutes, discard it and find something harder.</li>
+</ul></div></div>
+</div>
+<div class="pdiv"><div class="pdiv-line"></div><div class="pdiv-text">Key Finding</div><div class="pdiv-line"></div></div>
+<div class="pcallout" data-label="What this analysis revealed"><div class="pb">The core fragility is not the concept. It is the professor. The format is structurally sound. The implementation lives or dies based entirely on whether a faculty member is willing to be publicly uncertain in front of their students. That is not a technical problem or a design problem. It is a cultural problem. The first and most important implementation move is not building the session format. It is creating the conditions in which one person feels safe enough to try this once. Everything else is downstream of that single condition.</div></div>`,
+
+resistance:`<div onclick="closePanel()" class="panel-close">&#8592; Close &amp; Continue</div>
+<div class="p-label">Step 3 &nbsp;&#183;&nbsp; CPS Tools: Supporters &amp; Resistors + Bullet-Proofing</div>
+<h1 class="p-h1">Who will help, who will<br><em>push back, and why.</em></h1>
+<p class="p-body">Implementation always involves people. The most structurally sound idea fails if it does not account for the human architecture around it. Two tools were applied here. Supporters and Resistors maps the landscape of allies and opponents and, critically, what each group is actually protecting. Bullet-Proofing stress-tests the most realistic failure scenarios and identifies specific counter-moves for each. Click any row or item to expand the full reasoning.</p>
+<div class="pdiv"><div class="pdiv-line"></div><div class="pdiv-text">Supporters &amp; Resistors</div><div class="pdiv-line"></div></div>
+<p class="p-body"><strong>Those who will help, and what they are actually supporting.</strong></p>
+<div class="sh-row" onclick="this.classList.toggle('open')"><div class="sh-bar sup"></div><div class="sh-name">Teaching-track faculty</div><div class="sh-content"><div class="sh-tag sup">Supporter</div><div class="sh-preview">Click to expand...</div><div class="sh-reason">Teaching-track professors often feel that the research-track hierarchy dismisses pedagogical experimentation as a less serious professional pursuit. This format legitimizes them as innovators in a way that carries real weight. Their professional identity is grounded in teaching quality rather than knowledge prestige, so public uncertainty does not destabilize them the way it destabilizes research-track colleagues. They are the most likely early adopters and the most credible advocates for second-round recruitment.</div></div></div>
+<div class="sh-row" onclick="this.classList.toggle('open')"><div class="sh-bar sup"></div><div class="sh-name">Recent graduates in industry</div><div class="sh-content"><div class="sh-tag sup">Supporter</div><div class="sh-preview">Click to expand...</div><div class="sh-reason">People two to five years out of computing programs frequently report that nothing in their degree prepared them for the experience of not knowing something at work and having to work through it in front of colleagues. If asked, they will advocate for this format with a directness and personal credibility that faculty arguments alone cannot match. Their testimonials carry particular weight with both current students and administrators.</div></div></div>
+<div class="sh-row" onclick="this.classList.toggle('open')"><div class="sh-bar sup"></div><div class="sh-name">Students who are struggling</div><div class="sh-content"><div class="sh-tag sup">Supporter</div><div class="sh-preview">Click to expand...</div><div class="sh-reason">Students who privately feel like imposters will experience immediate relief watching a professor get genuinely stuck and work through it. They will not necessarily articulate what changed. But they will feel the permission, and that shift in self-perception is exactly the outcome this idea is designed to produce. Note the inverse: high-performing students who have built their identity around appearing fluent may be less receptive initially and need the reframe delivered directly.</div></div></div>
+<div class="sh-row" onclick="this.classList.toggle('open')"><div class="sh-bar sup"></div><div class="sh-name">Educational researchers</div><div class="sh-content"><div class="sh-tag sup">Supporter</div><div class="sh-preview">Click to expand...</div><div class="sh-reason">This format generates clean, measurable behavioral data. Do students linger longer before seeking help? Does productive struggle time increase? Does peer tutoring quality shift? For researchers studying metacognition and persistence in STEM, this is a natural experiment worth funding and publishing from. Their involvement adds institutional legitimacy at no cost to the implementation itself.</div></div></div>
+<p class="p-body" style="margin-top:1.4rem;"><strong>Those who will push back, and what they are actually protecting.</strong></p>
+<div class="sh-row" onclick="this.classList.toggle('open')"><div class="sh-bar res"></div><div class="sh-name">Research-track faculty</div><div class="sh-content"><div class="sh-tag res">Resistor</div><div class="sh-preview">Click to expand...</div><div class="sh-reason">For faculty whose credibility rests on being the person who knows, being publicly uncertain is professionally destabilizing, not merely uncomfortable. This is a legitimate concern, not stubbornness. The intervention needed here is not argument. It is evidence: a respected colleague demonstrating through lived example that credibility survives the session and often increases because of it. Without that evidence, the argument goes nowhere.</div></div></div>
+<div class="sh-row" onclick="this.classList.toggle('open')"><div class="sh-bar res"></div><div class="sh-name">Tuition-focused students</div><div class="sh-content"><div class="sh-tag res">Resistor</div><div class="sh-preview">Click to expand...</div><div class="sh-reason">"I am paying for expertise and watching you not know something." This objection is rational given the dominant mental model of what a lecture is supposed to deliver. The reframe cannot be institutional. It must be personal. The professor, in the room, before the session begins, explains directly what this hour is for and why watching confusion being worked through is a more valuable use of class time than watching a polished demonstration of something already known.</div></div></div>
+<div class="sh-row" onclick="this.classList.toggle('open')"><div class="sh-bar res"></div><div class="sh-name">Course coordinators</div><div class="sh-content"><div class="sh-tag res">Resistor</div><div class="sh-preview">Click to expand...</div><div class="sh-reason">Coordinators managing multi-section courses are concerned with consistency and scalability. One professor executing this well is interesting. Twelve executing it with inconsistent quality is a student-satisfaction and complaint-management problem. Resistance here is about implementation variability, not conceptual disagreement. The answer is a clear practical guide distributed before informal spread happens, not a top-down mandate imposed after.</div></div></div>
+<div class="sh-row" onclick="this.classList.toggle('open')"><div class="sh-bar neu"></div><div class="sh-name">Department chairs</div><div class="sh-content"><div class="sh-tag neu">Neutral</div><div class="sh-preview">Click to expand...</div><div class="sh-reason">Chairs want teaching quality scores to go up and complaints to go down. They will support this if early evidence suggests the first and careful implementation suggests the second will not spike. They are outcome-focused pragmatists. The pitch to them must be framed in observable metrics, not pedagogical theory.</div></div></div>
+<div class="pdiv"><div class="pdiv-line"></div><div class="pdiv-text">Bullet-Proofing</div><div class="pdiv-line"></div></div>
+<p class="p-body">Bullet-proofing asks: what are the most realistic ways this fails in practice, and what specific counter-move hardens the idea against each one before it becomes an actual failure?</p>
+<div class="bp-item" onclick="this.classList.toggle('open')"><div class="bp-head"><div class="bp-left"><div class="bp-num">01</div><div class="bp-title">Professor secretly pre-solves the problem</div></div><span class="bp-sev sev-h">High Risk</span></div><div class="bp-body"><div class="bp-body-inner"><div class="bp-risk">The most probable single failure mode. The psychological pressure not to look incompetent in front of a room of students is intense and legitimate. A professor who has pre-solved the problem and then performs confusion will be detected. Students primed to watch process closely will notice the absence of genuine uncertainty. When trust breaks on this point it does not recover, and it poisons the format for that instructor going forward.</div><div class="bp-cl">Counter-strategy</div><div class="bp-counter">Third-party problem selection. A colleague or TA identifies three candidate problems outside the professor's primary research area. The professor sees them for the first time ten minutes before class and selects one. The colleague stays in the room to observe process fidelity throughout the session. A brief declaration of novelty is signed, not as bureaucracy, but to make the mutual commitment explicit.</div></div></div></div>
+<div class="bp-item" onclick="this.classList.toggle('open')"><div class="bp-head"><div class="bp-left"><div class="bp-num">02</div><div class="bp-title">Students disengage without an assessment hook</div></div><span class="bp-sev sev-h">High Risk</span></div><div class="bp-body"><div class="bp-body-inner"><div class="bp-risk">Without a visible connection to grades, a significant portion of students in high-pressure computing courses will treat this as a free period. Laptops open. Attention drifts. The session becomes background noise. This is particularly catastrophic because the format depends entirely on collective attention in the room to produce its effect.</div><div class="bp-cl">Counter-strategy</div><div class="bp-counter">Require a one-paragraph process observation log submitted within ten minutes of the session ending. Not graded for correctness or insight, only for specificity and genuine engagement: did the student name something real that happened, or write a generic sentence? This keeps attention active during the session without turning the observation into a test, which would destroy the atmosphere the format depends on.</div></div></div></div>
+<div class="bp-item" onclick="this.classList.toggle('open')"><div class="bp-head"><div class="bp-left"><div class="bp-num">03</div><div class="bp-title">The problem resolves too quickly</div></div><span class="bp-sev sev-m">Medium Risk</span></div><div class="bp-body"><div class="bp-body-inner"><div class="bp-risk">If the professor solves the problem within ten to twelve minutes the session becomes a demonstration of competence rather than a modeling of uncertainty. The entire purpose is lost. The productive struggle zone, where students observe genuine not-knowing being worked through over time, requires a problem that resists quick resolution for someone with this professor's specific background.</div><div class="bp-cl">Counter-strategy</div><div class="bp-counter">A difficulty filter is built into the problem curation process. Each candidate problem is tested on a colleague with the same academic background as the professor. If they resolve it cleanly in under fifteen minutes it is discarded. The target: meaningful progress is possible within forty-five minutes but clean resolution is not. This window must be re-verified each time the library is updated because problems that were hard once become less hard as a discipline evolves.</div></div></div></div>
+<div class="bp-item" onclick="this.classList.toggle('open')"><div class="bp-head"><div class="bp-left"><div class="bp-num">04</div><div class="bp-title">Format spreads without quality control</div></div><span class="bp-sev sev-m">Medium Risk</span></div><div class="bp-body"><div class="bp-body-inner"><div class="bp-risk">If the format gains informal traction and instructors begin running their own versions without any guidance, inconsistent quality across sections will generate student complaints. A poorly run session where the professor is unprepared in the wrong way, or where the debrief collapses into silence, damages not just that session but the format's reputation in the entire department.</div><div class="bp-cl">Counter-strategy</div><div class="bp-counter">Before the format spreads beyond the pilot, document the first two or three sessions in detail: what the problem selection process actually looked like, how the brief was delivered, how the debrief was structured, what the professor reported in the post-session conversation with the documentation observer. Distribute this as a practical guide, not a policy document. Instructors who deviate should do so intentionally, not by default.</div></div></div></div>
+<div class="bp-item" onclick="this.classList.toggle('open')"><div class="bp-head"><div class="bp-left"><div class="bp-num">05</div><div class="bp-title">Evaluations capture discomfort, not learning</div></div><span class="bp-sev sev-l">Lower Risk</span></div><div class="bp-body"><div class="bp-body-inner"><div class="bp-risk">End-of-semester teaching evaluations are completed too soon after the course ends to assess learning that reveals itself later in professional practice. A session that felt uncomfortable in the moment may generate lower immediate ratings while producing higher long-term impact. If these ratings are used as evidence against the format, the idea gets killed by the wrong measurement taken at the wrong time.</div><div class="bp-cl">Counter-strategy</div><div class="bp-counter">Build a revisiting moment into the last class of the semester. Return to the stuck session, show the problem again, and ask students to reflect on whether their perception of it changed over the term. This seeds the evaluation with more nuanced judgment than immediate-reaction ratings produce. Separately, advocate for delayed follow-up surveys at six months post-course, which are far more likely to capture genuine pedagogical impact.</div></div></div></div>`,
+
+experiment:`<div onclick="closePanel()" class="panel-close">&#8592; Close &amp; Continue</div>
+<div class="p-label">Step 4 &nbsp;&#183;&nbsp; Planning the First Meaningful Step</div>
+<h1 class="p-h1">One experiment.<br><em>Not a rollout. A test.</em></h1>
+<p class="p-body">The task here is not to design a full implementation plan. That would assume the idea works before it has been tested. The right first move is the smallest action that generates real learning about how this idea actually behaves when it meets a real classroom, a real professor, and real students who did not sign up to watch someone struggle. Here is that experiment, designed to maximize what a single session can teach.</p>
+<div class="pdiv"><div class="pdiv-line"></div><div class="pdiv-text">Pilot Session Design</div><div class="pdiv-line"></div></div>
+<div class="exp-card"><div class="exp-step">Setup: Who, Where, and When</div><div class="exp-title">One volunteer, one course, mid-semester</div><div class="exp-body">Identify a single computing course with an instructor who has expressed genuine interest in pedagogical experimentation. A real early adopter, not someone recruited reluctantly. Mid-semester is the right timing: students are engaged and the classroom dynamic has not calcified into fixed habit. The session replaces one standard lecture slot. No institutional announcement. The only framing comes from what the professor says at the start of class that day.</div></div>
+<div class="exp-card"><div class="exp-step">Problem Selection Protocol</div><div class="exp-title">The Novelty Filter in practice</div><div class="exp-body">A colleague identifies three candidate problems outside the professor's primary research area but within the general domain of the course. The professor sees all three for the first time ten minutes before class and selects one. No preparation window beyond that selection moment. This mirrors real professional uncertainty and ensures that what students observe is genuine. The colleague who prepared the problems stays in the room throughout to observe process fidelity and take notes for the post-session documentation.</div></div>
+<div class="exp-card"><div class="exp-step">Session Protocol</div><div class="exp-title">Three phases, one class period</div><div class="exp-body"><strong>Phase One, Brief (5 minutes):</strong> The professor addresses the class directly, in their own words, not via a slide: "Today I am going to work through a problem I have never seen before. Your job is to watch how I think, not what I produce. When does the approach shift? When do I get stuck? What do I try that does not work?"<br><br><strong>Phase Two, Live Struggle (35 to 45 minutes):</strong> The professor works through the problem on screen, narrating continuously. Students observe in complete silence. No questions. No help. The professor is the only person typing. A visible timer runs throughout the session.<br><br><strong>Phase Three, Debrief (15 minutes):</strong> The professor stops working whether or not the problem is resolved. Open discussion focused entirely on process: what did you notice? When did the strategy change? What was abandoned and when? Students share briefly from their observation notes. The professor reflects aloud on their own experience, including what was harder or stranger than expected.</div></div>
+<div class="pdiv"><div class="pdiv-line"></div><div class="pdiv-text">Resources Required</div><div class="pdiv-line"></div></div>
+<div style="overflow-x:auto;"><table class="ptable"><thead><tr><th>Resource</th><th>What is needed</th><th>Why it matters</th></tr></thead><tbody><tr><td><strong>People</strong></td><td>1 volunteer faculty member, 1 problem curator (colleague or TA), 1 documentation observer</td><td>The faculty member must be genuinely willing. The curator protects the authenticity the format depends on. The observer creates the evidence base that makes a second session defensible and a third session possible.</td></tr><tr><td><strong>Time</strong></td><td>1 standard class slot (60 to 75 minutes) plus a 30-minute post-session debrief with the professor</td><td>The post-session debrief is where the professor's lived experience gets documented: what felt hardest, what they would change, what surprised them about their own thinking under observation. This is primary data.</td></tr><tr><td><strong>Materials</strong></td><td>One-paragraph observation log template (informal, half a page), 3 candidate problems prepared and difficulty-tested in advance</td><td>The log creates the assessment connection that keeps students present during the session. The problem pool gives the professor genuine agency in selection while preserving novelty.</td></tr><tr><td><strong>Measurement</strong></td><td>Three-question anonymous student survey immediately after, plus one follow-up question added to the end-of-semester evaluation</td><td>Captures the immediate reaction and the longer-term perception separately. The gap between the two measurements is essential for distinguishing discomfort from impact.</td></tr></tbody></table></div>
+<div class="pdiv"><div class="pdiv-line"></div><div class="pdiv-text">What This Single Experiment Teaches</div><div class="pdiv-line"></div></div>
+<div class="timeline">
+<div class="tl-item"><div class="tl-tag">Learning 1: Survivability</div><div class="tl-text">Whether the professor's psychological experience of the session is something they would repeat. If they walk away feeling the session was valuable for themselves, not just instrumentally useful for students, their experience becomes the most credible argument for a second run and the most effective tool for recruiting the next volunteer. No institutional incentive can replicate that.</div></div>
+<div class="tl-item"><div class="tl-tag">Learning 2: Observation quality</div><div class="tl-text">Whether students observe anything meaningful or simply wait for the session to end. The process observation logs reveal this directly. Thin, generic logs mean the observation framing needs to be made more specific before the next session. Precise, concrete logs that name real moments mean the format is working as designed and students are genuinely tracking cognition rather than waiting out the clock.</div></div>
+<div class="tl-item"><div class="tl-tag">Learning 3: Problem calibration</div><div class="tl-text">Whether the difficulty filter produced a problem of the right resistance. Was it resolved in eight minutes, making it a demonstration? Did it hit the productive struggle window of fifteen to forty minutes? This result calibrates the difficulty standard for all future problem curation and tells library curators what kind of complexity is actually needed for this professor's background level.</div></div>
+<div class="tl-item"><div class="tl-tag">Learning 4: Debrief quality</div><div class="tl-text">Whether the debrief generates real reflection or scripted politeness. If student contributions are specific and show genuine observation, the format is producing the intended experience. If contributions are thin or generic, the observation prompt or the debrief structure needs revision before the next session attempts to scale the idea further.</div></div>
+<div class="tl-item"><div class="tl-tag">Learning 5: Advocacy production</div><div class="tl-text">Whether the experiment produces a professor who mentions it to a colleague without being asked. This is the single most important outcome of the pilot. No institutional mechanism can replicate word-of-mouth from a credible peer who says unprompted: I tried this and it was worth it. That conversation is the actual mechanism of spread, and it cannot be manufactured or mandated.</div></div>
+</div>`,
+
+reflection:`<div onclick="closePanel()" class="panel-close">&#8592; Close &amp; Continue</div>
+<div class="p-label">Step 5 &nbsp;&#183;&nbsp; Reflection on the Implementation Process</div>
+<h1 class="p-h1">What changed when I had<br>to <em>make it real.</em></h1>
+<p class="p-body">Implementation is where creativity becomes accountable to reality. This reflection addresses three questions honestly, without smoothing over what was genuinely difficult to work through.</p>
+<div class="refl"><div class="refl-q">How did your perception of the idea change through this process?</div><div class="refl-a">The idea became more <strong>specific</strong> and, unexpectedly, more <strong>confident</strong>. In Project 2 it felt like a compelling argument worth defending in discussion. In Project 3 it became something with an actual shape and a sequence of concrete moves that could be executed. The ALUo process did not weaken the idea. It clarified where the load-bearing elements actually were, and most of them held up under scrutiny. The core turned out to be simpler than I had been treating it: one willing professor, one problem they have genuinely not seen before, one room of students who know what they are watching. Everything else, the observation log, the difficulty filter, the debrief structure, the documentation process, is scaffolding built around that simple core. Recognizing that simplicity made the idea feel more buildable and more honest, not less interesting.</div></div>
+<div class="refl"><div class="refl-q">Did the idea become stronger, weaker, or simply clearer?</div><div class="refl-a">Clearer, which is more useful than either stronger or weaker because it is more honest. What became clear is that the idea has one genuine vulnerability that cannot be fully designed around: the professor has to be willing to be publicly uncertain. Every other element of this project is downstream of that single condition. If that condition is not met, the entire implementation architecture is inert regardless of how well the session format is designed. That is not a reason to abandon the idea. It is a reason to begin the implementation with <strong>trust-building</strong> rather than with format-building. The first conversation with a potential volunteer is not "here is a session design." It is "here is what it felt like for the person who tried it, and here is what their students said the following week." Evidence first. Design second.</div></div>
+<div class="refl"><div class="refl-q">What surprised you about the constraints you encountered?</div><div class="refl-a">I expected the hardest constraints to be logistical. They were not. Finding a room, scheduling a slot, drafting an observation log template, designing a problem library: none of those required significant creative effort once the concept was clearly stated. The genuinely hard constraint was psychological. I spent more time thinking about how to make the first attempt feel safe for the person running it than on any other element of the implementation. That surprised me. It also made the whole project feel more human and more honest than expected, less like designing a product and more like building trust with someone who has legitimate reasons to be cautious about trying something professionally risky. That is a different kind of design problem, and one the Supporters and Resistors analysis helped me see clearly rather than paper over.</div></div>
+<div class="pdiv"><div class="pdiv-line"></div><div class="pdiv-text">A Note Worth Making</div><div class="pdiv-line"></div></div>
+<p class="p-body">There is a quiet irony in this project that is worth naming directly. CPS Project 3 is itself an instance of the problem it is solving. The implementation phase forced a version of public uncertainty: writing down analyses I was not sure would hold up under scrutiny, admitting in the ALUo that the concept I was most confident in had a fragility I had not fully worked through, designing an experiment whose most important outcome, the production of an advocate, I cannot control or guarantee. The format I built for professors is the format I ended up inside while building it. That experience did not feel mystical. It felt like exactly what the course has been describing since week one: the productive discomfort of working a process deliberately rather than reaching for the comfortable answer.</p>
+<div class="final-stmt"><p>The Public Stuck Moment is not primarily an instructional design problem.<br>It is <em>a permission problem.</em><br>Give one professor the evidence and the safety to try it once.<br>Everything else follows from that.</p></div>
+<div class="pdiv"><div class="pdiv-line"></div><div class="pdiv-text">CPS Tools Applied</div><div class="pdiv-line"></div></div>
+<div style="overflow-x:auto;"><table class="ptable"><thead><tr><th>Step</th><th>CPS Tool</th><th>Purpose</th></tr></thead><tbody><tr><td><strong>Step 1</strong></td><td>Re-grounding template</td><td>Converted an abstraction into specific observable descriptions of real-world behavioral change</td></tr><tr><td><strong>Step 2</strong></td><td>ALUo (Advantages, Limitations, Unique Qualities, Overcoming)</td><td>Surfaced structural fragility, identified genuine strengths, developed targeted responses to each weakness</td></tr><tr><td><strong>Step 3a</strong></td><td>Supporters and Resistors (Help / Hinder)</td><td>Mapped the full human architecture around implementation and the real motivations underneath each position</td></tr><tr><td><strong>Step 3b</strong></td><td>Bullet-Proofing</td><td>Stress-tested the five most realistic failure modes and developed specific counter-strategies before they could become actual failures</td></tr><tr><td><strong>Step 4</strong></td><td>Pilot Experiment Design (build-measure-learn framing from Week 8)</td><td>Identified the smallest action with the highest learning yield rather than designing a full rollout that assumed success in advance</td></tr></tbody></table></div>`
+};
+
+const CHAPTERS=['Prologue','Step 1: Re-Grounding','Step 2: ALUo','Step 3: Resistance','Step 4: The Experiment','Step 5: Reflection','Epilogue'];
+
+const SCRIPT=[
+{ch:'Prologue',bg:'scene-dark',sL:null,sC:'narrator',sR:null,name:'',nc:'',text:'Week ten. The semester is over. We have been carrying an idea since Project 2, one that made it through divergent thinking, through incubation, through convergent selection. It survived all of that because it was genuinely promising.\n\nNow comes the harder question.'},
+{ch:'Prologue',bg:'scene-dark',sL:null,sC:'narrator',sR:null,name:'Narration',nc:'var(--blue)',text:'Implementation is where creativity becomes accountable to reality. Not where you defend the idea. Where you stress-test it.\n\nWhat would it actually take to make this real?'},
+{ch:'Prologue',bg:'scene-office',sL:null,sC:'professor',sR:null,name:'Professor Osei',nc:'var(--accent)',text:'Come in. I have been expecting you. I hear you have an idea that survived Project 2 and now needs to face implementation.\n\nSit down. Let us begin with what you are actually proposing. Not the interesting version. The concrete one.',pk:'regrounding'},
+{ch:'Prologue',bg:'scene-office',sL:null,sC:'professor',sR:null,name:'You',nc:'var(--teal)',text:'The idea is called the Public Stuck Moment. One class per unit, the professor works through a problem they have never seen before, live, on screen, no prepared solution. Students watch the process, not the answer. A structured debrief follows focused entirely on how the thinking moved.',pk:'regrounding'},
+{ch:'Prologue',bg:'scene-office',sL:null,sC:'professor',sR:null,name:'Professor Osei',nc:'var(--accent)',text:'I know this idea. You brought it through Project 2. But knowing what an idea is, and knowing what it would actually take to exist, are two completely different problems.\n\nLet me ask you three questions. I need precise answers, not arguments.',pk:'regrounding'},
+{ch:'Step 1: Re-Grounding',bg:'scene-office',sL:'professor',sC:null,sR:null,name:'Professor Osei',nc:'var(--accent)',text:'First question. If someone walked into a university five years from now and this idea had worked, what would they actually see? Not a culture of learning. Not increased resilience. Something specific. Something describable to a stranger in two sentences.',pk:'regrounding'},
+{ch:'Step 1: Re-Grounding',bg:'scene-office',sL:'professor',sC:null,sR:null,name:'You',nc:'var(--teal)',text:'One class slot per unit in which the professor works through a problem they have not previously solved, live, narrating their thinking aloud including the dead ends and wrong turns. Students observe in silence, taking notes on process rather than content. A fifteen-minute debrief follows on how the professor\'s thinking moved. Students submit a one-paragraph observation log immediately after.',pk:'regrounding'},
+{ch:'Step 1: Re-Grounding',bg:'scene-office',sL:'professor',sC:null,sR:null,name:'Professor Osei',nc:'var(--accent)',text:'Good. Second question. What would people do differently? Not think differently. Not feel differently. What specific behaviors change?',pk:'regrounding'},
+{ch:'Step 1: Re-Grounding',bg:'scene-office',sL:'professor',sC:null,sR:null,name:'You',nc:'var(--teal)',text:'Professors prepare problems instead of solutions. Students track the movement of a thinking process instead of transcribing content. Peer tutors ask questions instead of fixing errors because they have seen publicly that sitting with confusion is legitimate. Course teams maintain a curated library of problems, tested each year for the right level of difficulty.',pk:'regrounding'},
+{ch:'Step 1: Re-Grounding',bg:'scene-office',sL:'professor',sC:null,sR:null,name:'Professor Osei',nc:'var(--accent)',text:'Third. What does success look like in the real world? Not in theory. Name specific, observable things that would be different.',pk:'regrounding'},
+{ch:'Step 1: Re-Grounding',bg:'scene-office',sL:'professor',sC:null,sR:null,name:'You',nc:'var(--teal)',text:'Students stay in a problem longer before reaching for help. Peer tutoring quality shifts in a measurable direction. The professor who ran the session mentions it to a colleague without being prompted. Students in end-of-semester reflections describe confusion differently, as something to name and report rather than something to hide. Fewer students disengage during lab when they hit a wall.',pk:'regrounding'},
+{ch:'Step 1: Re-Grounding',bg:'scene-office',sL:'professor',sC:null,sR:null,name:'Professor Osei',nc:'var(--accent)',text:'You have re-grounded it. That is Step 1 complete. You are no longer describing a compelling argument. You are describing a thing.\n\nStep 2 is harder. Now we find out where it breaks.',pk:'regrounding'},
+{ch:'Step 2: ALUo',bg:'scene-classroom',sL:'professor',sC:'narrator',sR:'colleague',name:'Narration',nc:'var(--blue)',text:'Professor Osei leads you to a seminar room. Dr. Reyes is already seated with a notepad. This is the ALUo analysis: Advantages, Limitations, Unique Qualities, and Overcoming Limitations. The rules are simple. You do not defend the idea here. You examine it.',pk:'aluo'},
+{ch:'Step 2: ALUo',bg:'scene-classroom',sL:'professor',sC:null,sR:'colleague',name:'Dr. Reyes',nc:'var(--rose)',text:'Start with Advantages. The real ones, not the pitch-deck version. What is genuinely strong here in a way that other interventions cannot replicate?',pk:'aluo'},
+{ch:'Step 2: ALUo',bg:'scene-classroom',sL:'professor',sC:null,sR:'colleague',name:'You',nc:'var(--teal)',text:'It targets culture rather than skill. It requires zero new infrastructure. It models metacognition directly, which is almost never taught explicitly anywhere. Its authenticity is structural, a professor cannot fake genuine not-knowing in front of students watching closely for process. And it has decades of precedent in clinical medicine through think-aloud practice.',pk:'aluo'},
+{ch:'Step 2: ALUo',bg:'scene-classroom',sL:'professor',sC:null,sR:'colleague',name:'Dr. Reyes',nc:'var(--rose)',text:'Limitations now. The real ones. The kind that could actually kill this idea if you are not honest about them.',pk:'aluo'},
+{ch:'Step 2: ALUo',bg:'scene-classroom',sL:'professor',sC:null,sR:'colleague',name:'You',nc:'var(--teal)',text:'The biggest one is that it requires professors to tolerate public uncertainty, which is professionally destabilizing for people whose identity is built on being the expert. There is also a performance risk: if the professor pre-solves the problem and performs confusion, students detect it and trust collapses completely and immediately.',pk:'aluo'},
+{ch:'Step 2: ALUo',bg:'scene-classroom',sL:'professor',sC:null,sR:'colleague',name:'Dr. Reyes',nc:'var(--rose)',text:'What else? Do not stop at two.',pk:'aluo'},
+{ch:'Step 2: ALUo',bg:'scene-classroom',sL:'professor',sC:null,sR:'colleague',name:'You',nc:'var(--teal)',text:'No existing rubric for grading process observation, so students deprioritize it without an assessment hook. Problem calibration is harder than it looks, the window between too easy and too hard is narrow. And the format cannot be recorded meaningfully. The live social weight of shared uncertainty does not survive being turned into a video.',pk:'aluo'},
+{ch:'Step 2: ALUo',bg:'scene-classroom',sL:'professor',sC:null,sR:'colleague',name:'Professor Osei',nc:'var(--accent)',text:'Unique Qualities. What does this idea have that a video, a podcast, or a guest lecture genuinely cannot replicate?',pk:'aluo'},
+{ch:'Step 2: ALUo',bg:'scene-classroom',sL:'professor',sC:null,sR:'colleague',name:'You',nc:'var(--teal)',text:'The lesson is the professor\'s cognitive process, not the content. Higher education almost universally hides expert cognition from students. This makes it visible in real time. It also makes the professor human without making them incompetent, which is a balance most attempts at vulnerability in education fail at. This format achieves it structurally.',pk:'aluo'},
+{ch:'Step 2: ALUo',bg:'scene-classroom',sL:'professor',sC:null,sR:'colleague',name:'Dr. Reyes',nc:'var(--rose)',text:'And Overcoming. For each limitation, what is the specific move that keeps the idea viable in a real institution?',pk:'aluo'},
+{ch:'Step 2: ALUo',bg:'scene-classroom',sL:'professor',sC:null,sR:'colleague',name:'You',nc:'var(--teal)',text:'Professor reluctance: start with one genuine volunteer, never mandate top-down, let their experience persuade the next person. Performance risk: third-party problem selection with a declaration of novelty. Assessment gap: a one-paragraph observation log graded for specificity rather than correctness. Problem calibration: test every candidate on a colleague and discard anything that resolves in under fifteen minutes.',pk:'aluo'},
+{ch:'Step 2: ALUo',bg:'scene-classroom',sL:'professor',sC:null,sR:'colleague',name:'Professor Osei',nc:'var(--accent)',text:'I want to name something. You listed professor reluctance first, before problem design, before assessment, before anything logistical.\n\nThat tells me you already know where this idea is actually fragile. The concept holds up. The implementation lives or dies on whether one person is willing to be publicly uncertain. That is a cultural problem. No session design document solves it.',pk:'aluo'},
+{ch:'Step 3: Resistance',bg:'scene-corridor',sL:'narrator',sC:'colleague',sR:null,name:'Narration',nc:'var(--blue)',text:'Dr. Reyes walks you through the corridor. Implementation, she says, always involves people. And people are the part that no protocol or framework can fully account for in advance.',pk:'resistance'},
+{ch:'Step 3: Resistance',bg:'scene-corridor',sL:null,sC:'colleague',sR:null,name:'Dr. Reyes',nc:'var(--rose)',text:'Let us talk about who is actually in the room when you try to make this happen. The specific human beings in a real department, with real careers, real anxieties, and real reasons to say yes or no. Who helps you? Who pushes back? And what are they actually protecting?',pk:'resistance'},
+{ch:'Step 3: Resistance',bg:'scene-corridor',sL:null,sC:'colleague',sR:null,name:'You',nc:'var(--teal)',text:'The strongest supporters are teaching-track faculty. Their identity is grounded in pedagogy rather than knowledge prestige, so public uncertainty does not destabilize them the same way. And recent graduates in industry, because they remember exactly that nothing in their degree prepared them for not-knowing at work in front of colleagues.',pk:'resistance'},
+{ch:'Step 3: Resistance',bg:'scene-corridor',sL:null,sC:'colleague',sR:null,name:'Dr. Reyes',nc:'var(--rose)',text:'And the resistance?',pk:'resistance'},
+{ch:'Step 3: Resistance',bg:'scene-corridor',sL:null,sC:'colleague',sR:null,name:'You',nc:'var(--teal)',text:'Research-track faculty whose credibility rests on being the expert. Not because they are arrogant, but because that is how academic authority actually works and they have spent years building it. And tuition-focused students with a reasonable objection: I am paying for expertise and watching you not know something. Both of those resistances are legitimate and need to be addressed directly, not dismissed or argued away.',pk:'resistance'},
+{ch:'Step 3: Resistance',bg:'scene-corridor',sL:null,sC:'colleague',sR:null,name:'Dr. Reyes',nc:'var(--rose)',text:'What do you do with the student objection? It is not irrational. It reflects a genuine and widely held model of what a lecture is supposed to deliver.',pk:'resistance'},
+{ch:'Step 3: Resistance',bg:'scene-corridor',sL:null,sC:'colleague',sR:null,name:'You',nc:'var(--teal)',text:'The reframe has to come from the professor, in the room, before the session begins. Not on the syllabus. Not in a course announcement. The professor says directly, without irony: you are about to watch me not know something, and that is the lesson. Institutional messaging cannot carry that weight. The relationship between the professor and the students has to do it.',pk:'resistance'},
+{ch:'Step 3: Resistance',bg:'scene-corridor',sL:null,sC:'colleague',sR:null,name:'Dr. Reyes',nc:'var(--rose)',text:'Now bullet-proof it. Five most realistic failure scenarios, not abstract risks, and a specific counter-move for each one.',pk:'resistance'},
+{ch:'Step 3: Resistance',bg:'scene-corridor',sL:null,sC:'colleague',sR:null,name:'You',nc:'var(--teal)',text:'One: professor pre-solves and performs confusion. Counter: third-party selection, declaration of novelty, colleague in the room. Two: students disengage without assessment. Counter: one-paragraph observation log graded for specificity. Three: problem resolves too quickly. Counter: difficulty filter tested on a colleague first.',pk:'resistance'},
+{ch:'Step 3: Resistance',bg:'scene-corridor',sL:null,sC:'colleague',sR:null,name:'You',nc:'var(--teal)',text:'Four: format spreads without quality guidance and inconsistent runs damage its reputation. Counter: document the first sessions thoroughly before letting it spread informally. Five: evaluations capture discomfort rather than learning because students are asked too soon. Counter: revisiting moment in the final class, and advocate for delayed follow-up surveys at six months post-course.',pk:'resistance'},
+{ch:'Step 3: Resistance',bg:'scene-corridor',sL:null,sC:'colleague',sR:null,name:'Dr. Reyes',nc:'var(--rose)',text:'You have not guaranteed success. No implementation analysis can do that. But you have been honest, which is the one thing most implementation plans skip entirely.\n\nFind your first professor. That is Step 4.',pk:'resistance'},
+{ch:'Step 4: The Experiment',bg:'scene-lab',sL:'professor',sC:'narrator',sR:null,name:'Narration',nc:'var(--blue)',text:'You find Professor Osei in his office. He agreed to try this, not because he was told to, but because he read the idea and said: I think I can do this once. That willingness matters more than any design document you could produce.',pk:'experiment'},
+{ch:'Step 4: The Experiment',bg:'scene-lab',sL:'professor',sC:null,sR:null,name:'Professor Osei',nc:'var(--accent)',text:'So. You want me to walk into a classroom and work through a problem I have never seen before, while thirty students watch me think poorly for forty minutes, and then discuss my failure process together.\n\nTell me exactly what that looks like. Step by step.',pk:'experiment'},
+{ch:'Step 4: The Experiment',bg:'scene-lab',sL:'professor',sC:null,sR:null,name:'You',nc:'var(--teal)',text:'Dr. Reyes selects three candidate problems outside your core area. You see them ten minutes before class, pick one, work through it live on screen narrating your thinking continuously. Students observe in silence and take process notes. After forty minutes, solved or not, we stop and debrief together for fifteen minutes on how your thinking moved. Students submit their observation log immediately after.',pk:'experiment'},
+{ch:'Step 4: The Experiment',bg:'scene-lab',sL:'professor',sC:null,sR:null,name:'Professor Osei',nc:'var(--accent)',text:'What do you genuinely expect to learn from a single session? Not what you hope. What you actually expect the data to show.',pk:'experiment'},
+{ch:'Step 4: The Experiment',bg:'scene-lab',sL:'professor',sC:null,sR:null,name:'You',nc:'var(--teal)',text:'Whether the experience is survivable for you personally, because your experience is the most persuasive argument for the next volunteer. Whether students observe anything real, which the logs will reveal. Whether the problem difficulty was right. Whether the debrief generates genuine reflection. And whether this produces an advocate, specifically you, who tells a colleague it was worth trying without being prompted to.',pk:'experiment'},
+{ch:'Step 4: The Experiment',bg:'scene-lab',sL:'professor',sC:null,sR:null,name:'Professor Osei',nc:'var(--accent)',text:'You understand that the most important outcome of this experiment is not data.\n\nIt is trust. My trust that this is worth doing. And if that holds, my ability to make one other person trust it enough to try.',pk:'experiment'},
+{ch:'Step 4: The Experiment',bg:'scene-lab',sL:'professor',sC:null,sR:null,name:'You',nc:'var(--teal)',text:'Yes. The experiment does not prove the idea works. It produces, or fails to produce, the first link in a chain of trust that is the only realistic mechanism of spread. No institutional mandate can replace that chain.',pk:'experiment'},
+{ch:'Step 4: The Experiment',bg:'scene-lab',sL:'professor',sC:null,sR:null,name:'Professor Osei',nc:'var(--accent)',text:'Then I will do it.\n\nBut I want you in the room. And I want an honest debrief afterward even if it does not go well. Especially then.',pk:'experiment'},
+{ch:'Step 5: Reflection',bg:'scene-outdoor',sL:'narrator',sC:'professor',sR:null,name:'Narration',nc:'var(--blue)',text:'After the session, you walk across campus with Professor Osei. He is quiet for a while. The experiment happened. It was not perfect. It was real.\n\nNow the final step. Not more analysis. Honest reflection on what this process actually did to your thinking.',pk:'reflection'},
+{ch:'Step 5: Reflection',bg:'scene-outdoor',sL:null,sC:'professor',sR:null,name:'Professor Osei',nc:'var(--accent)',text:'Tell me how your perception of this idea changed. Through all of it. The re-grounding, the ALUo, the stakeholder mapping, the experiment design. Not the final product. The experience of getting there.',pk:'reflection'},
+{ch:'Step 5: Reflection',bg:'scene-outdoor',sL:null,sC:'professor',sR:null,name:'You',nc:'var(--teal)',text:'It became more specific and, unexpectedly, more confident. In Project 2 it felt like a compelling argument worth defending. In Project 3 it became something with a shape. The ALUo did not weaken it. It clarified where the load-bearing elements actually were and most of them held up. The core is simpler than I was treating it: one willing professor, one unfamiliar problem, one room of students who know what they are watching. Everything else is scaffolding around that.',pk:'reflection'},
+{ch:'Step 5: Reflection',bg:'scene-outdoor',sL:null,sC:'professor',sR:null,name:'Professor Osei',nc:'var(--accent)',text:'Stronger, weaker, or clearer?',pk:'reflection'},
+{ch:'Step 5: Reflection',bg:'scene-outdoor',sL:null,sC:'professor',sR:null,name:'You',nc:'var(--teal)',text:'Clearer, which is more honest than either stronger or weaker. What became clear is that the idea has one vulnerability that cannot be designed around: the professor has to be willing. Everything else is downstream of that. Which means the first implementation move is not format-building. It is trust-building. Evidence first. Design second.',pk:'reflection'},
+{ch:'Step 5: Reflection',bg:'scene-outdoor',sL:null,sC:'professor',sR:null,name:'Professor Osei',nc:'var(--accent)',text:'What surprised you about the constraints?',pk:'reflection'},
+{ch:'Step 5: Reflection',bg:'scene-outdoor',sL:null,sC:'professor',sR:null,name:'You',nc:'var(--teal)',text:'I expected the hardest constraints to be logistical. They were not. The genuinely hard constraint was psychological. I spent more time thinking about how to make the first attempt feel safe for the person running it than on any element of the session design. That surprised me. It also made the project feel more human and more honest than I expected, less like designing a product and more like building trust with someone who has legitimate reasons to be cautious.',pk:'reflection'},
+{ch:'Step 5: Reflection',bg:'scene-outdoor',sL:null,sC:'professor',sR:null,name:'Professor Osei',nc:'var(--accent)',text:'There is something worth naming. This project is itself an instance of the problem it is solving.\n\nYou spent ten weeks learning to be publicly uncertain about ideas. To show your wrong turns. To let a process be visible even when you were not sure of the outcome. That is exactly what you designed for me to do.',pk:'reflection'},
+{ch:'Step 5: Reflection',bg:'scene-outdoor',sL:null,sC:'professor',sR:null,name:'You',nc:'var(--teal)',text:'I noticed that while writing it. The format I designed for professors is the format I ended up inside while designing it. The irony is not lost on me. It also made the whole thing feel more honest.',pk:'reflection'},
+{ch:'Epilogue',bg:'scene-final',sL:null,sC:'narrator',sR:null,name:'Narration',nc:'var(--blue)',text:'The Public Stuck Moment is not a product. It is not a curriculum redesign. It is not a policy proposal.\n\nIt is an offer extended to one person, with evidence and honesty, that says: try this once. I will be there. We will see what happens.'},
+{ch:'Epilogue',bg:'scene-final',sL:null,sC:'narrator',sR:null,name:'Narration',nc:'var(--blue)',text:'Implementation is where creativity becomes accountable to reality. If this idea felt more fragile, more demanding, and more human after being carried through ALUo, through stakeholder mapping, through bullet-proofing, through experiment design...\n\nThat is not a problem. That is progress.'},
+{ch:'Epilogue',bg:'scene-final',sL:null,sC:'narrator',sR:null,name:'',nc:'',text:'This is not primarily an instructional design problem.\n\nIt is a permission problem.\n\nGive one professor the evidence and the safety to try it once.\n\nThe rest follows from that.',isEnd:true}
+];
+
+let idx=0,typing=false,timer=null,fullText='',currentPK='regrounding';
+
+function startGame(){
+  document.getElementById('titleScreen').classList.add('out');
+  setTimeout(()=>{
+    document.getElementById('titleScreen').style.display='none';
+    document.getElementById('game').classList.add('visible');
+    buildPips(); renderNode(0);
+  },750);
+}
+
+function goBack(){
+  if(document.getElementById('infoPanel').classList.contains('open'))return;
+  if(idx>0){
+    document.getElementById('endScreen').classList.remove('visible');
+    const target=idx-1;
+    // recompute currentPK from beginning up to target
+    let pk='regrounding';
+    for(let j=0;j<=target;j++){if(SCRIPT[j].pk)pk=SCRIPT[j].pk;}
+    currentPK=pk;
+    renderNode(target);
+  }
+}
+
+function restartGame(){
+  closePanel();
+  document.getElementById('endScreen').classList.remove('visible');
+  if(timer) clearInterval(timer);
+  typing=false; idx=0; currentPK='regrounding';
+  renderNode(0);
+}
+
+function buildPips(){
+  const t=document.getElementById('topProg');
+  t.innerHTML='';
+  CHAPTERS.forEach((_,i)=>{
+    const p=document.createElement('div');
+    p.className='top-pip'; p.id='pip'+i;
+    t.appendChild(p);
+  });
+}
+
+function updatePips(ch){
+  document.getElementById('topCh').textContent=ch||'';
+  const ci=CHAPTERS.indexOf(ch);
+  CHAPTERS.forEach((_,i)=>{
+    const p=document.getElementById('pip'+i);
+    if(!p)return;
+    p.className='top-pip';
+    if(i<ci)p.classList.add('done');
+    else if(i===ci)p.classList.add('active');
+  });
+}
+
+function renderNode(i){
+  if(i>=SCRIPT.length)return;
+  const n=SCRIPT[i]; idx=i;
+  if(n.pk) currentPK=n.pk;
+  updatePips(n.ch);
+  const s=document.getElementById('scene');
+  if(!s.classList.contains(n.bg)){
+    const ov=document.getElementById('fadeOverlay');
+    ov.classList.add('in');
+    setTimeout(()=>{ s.className=n.bg||'scene-dark'; ov.classList.remove('in'); },450);
+  }
+  setSprite('L',n.sL); setSprite('C',n.sC); setSprite('R',n.sR);
+  const nt=document.getElementById('nameTxt'),nd=document.getElementById('nameDot');
+  if(n.name){nt.textContent=n.name;nt.style.color=n.nc||'var(--text)';nd.style.background=n.nc||'var(--text)';nd.style.display='block';}
+  else{nt.textContent='';nd.style.display='none';}
+  document.getElementById('viewBtn').style.display=currentPK?'block':'none';
+  document.getElementById('prevBtn').style.display=i>0?'block':'none';
+  const dt=document.getElementById('dialogueText'),cp=document.getElementById('clickPrompt');
+  dt.textContent=''; cp.style.display='none';
+  if(timer) clearInterval(timer);
+  fullText=n.text||''; typing=true;
+  let ci=0;
+  timer=setInterval(()=>{
+    if(ci<fullText.length){dt.textContent+=fullText[ci];ci++;}
+    else{clearInterval(timer);typing=false;cp.style.display='block';if(n.isEnd)showEnd();}
+  },8);
+}
+
+function setSprite(pos,key){
+  const el=document.getElementById('sp'+pos);
+  if(!key||!(key in SP)){el.classList.add('hide');el.innerHTML='';return;}
+  el.innerHTML=SP[key]; el.classList.remove('hide');
+  if(pos==='C'){el.classList.add('center');el.style.left='50%';}
+  else{el.classList.remove('center');el.style.left='';}
+}
+
+function showEnd(){
+  document.getElementById('clickPrompt').style.display='none';
+  document.getElementById('endScreen').classList.add('visible');
+}
+
+function openPanelFromEnd(){
+  document.getElementById('endScreen').classList.remove('visible');
+  openPanel();
+}
+
+function advance(){
+  if(document.getElementById('infoPanel').classList.contains('open'))return;
+  if(document.getElementById('endScreen').classList.contains('visible'))return;
+  if(typing){
+    clearInterval(timer); typing=false;
+    document.getElementById('dialogueText').textContent=fullText;
+    const cp=document.getElementById('clickPrompt');
+    cp.style.display='block';
+    if(SCRIPT[idx].isEnd) showEnd();
+    return;
+  }
+  if(idx+1<SCRIPT.length) renderNode(idx+1);
+}
+
+function openPanel(){
+  const content=PANELS[currentPK]; if(!content)return;
+  document.getElementById('panelContent').innerHTML=content;
+  document.getElementById('infoPanel').classList.add('open');
+  toast('[ analysis document opened ]');
+}
+
+function closePanel(){ document.getElementById('infoPanel').classList.remove('open'); }
+
+function toast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2200);
+}
+
+(function(){
+  const c=document.getElementById('stars');
+  for(let i=0;i<90;i++){
+    const s=document.createElement('div'); s.className='star';
+    s.style.left=Math.random()*100+'%'; s.style.top=Math.random()*100+'%';
+    s.style.setProperty('--d',(2+Math.random()*4)+'s');
+    s.style.setProperty('--del',(Math.random()*4)+'s');
+    const sz=Math.random()>.7?3:2; s.style.width=sz+'px'; s.style.height=sz+'px';
+    c.appendChild(s);
+  }
+})();
+
+document.addEventListener('keydown',e=>{
+  if(['Space','ArrowRight','Enter'].includes(e.code)){
+    if(document.getElementById('infoPanel').classList.contains('open'))return;
+    e.preventDefault(); advance();
+  }
+  if(e.code==='Escape') closePanel();
+});
+</script>
+</body>
+</html>
